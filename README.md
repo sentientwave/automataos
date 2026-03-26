@@ -3,7 +3,7 @@
 [![Version](https://img.shields.io/badge/version-v0.1.0-0A7B83?style=flat-square)](VERSION)
 [![NixOS](https://img.shields.io/badge/NixOS-24.11-blue?style=flat-square&logo=nixos&logoColor=white)](https://nixos.org)
 [![k3s](https://img.shields.io/badge/k3s-v1.31-green?style=flat-square&logo=k3s&logoColor=white)](https://k3s.io)
-[![License](https://img.shields.io/badge/license-Apache--2.0-yellow?style=flat-square)](LICENSE)
+[![License](https://img.shields.io/badge/license-SentientWave%20Community%20Source%20License-yellow?style=flat-square)](LICENSE)
 [![CI](https://img.shields.io/badge/CI-Nix%20Flakes-blue?style=flat-square&logo=github-actions)](https://github.com/sentientwave/automataos/actions)
 
 A NixOS-based operating system image with pre-configured Automata k8s deployment for on-premises and edge computing.
