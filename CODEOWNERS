@@ -1,0 +1,20 @@
+# Default ownership
+* @sentientwave/core
+
+# NixOS modules
+/modules/ @sentientwave/platform @sentientwave/core
+
+# Build and deployment
+/flake.nix @sentientwave/platform @sentientwave/core
+/Makefile @sentientwave/platform
+/scripts/ @sentientwave/platform
+
+# Documentation and policy
+/README.md @sentientwave/docs
+/CHANGELOG.md @sentientwave/core
+/CODEOWNERS @sentientwave/core
+/LICENSE @sentientwave/legal
+/SECURITY.md @sentientwave/security
+
+# CI and templates
+/.github/ @sentientwave/core @sentientwave/platform
