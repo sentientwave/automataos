@@ -1,0 +1,44 @@
+{
+  "nodes": {
+    "automata": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1774475621,
+        "narHash": "sha256-iFQx+bqRhijtdVoWDaS6b/9NWpt9uy9gEA4Ux/+/84g=",
+        "owner": "sentientwave",
+        "repo": "automata",
+        "rev": "54d669e39704671498d60b729617fad901198bd2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "sentientwave",
+        "repo": "automata",
+        "type": "github"
+      }
+    },
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1774386573,
+        "narHash": "sha256-4hAV26quOxdC6iyG7kYaZcM3VOskcPUrdCQd/nx8obc=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "46db2e09e1d3f113a13c0d7b81e2f221c63b8ce9",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "automata": "automata",
+        "nixpkgs": "nixpkgs"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}

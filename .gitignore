@@ -1,0 +1,32 @@
+# Nix
+result
+result-*
+*.drv
+.direnv/
+
+# VM
+vm-disk/
+*.qcow2
+*.qcow2.*
+
+# Build artifacts
+.tmp/
+tmp/
+*.tmp
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Local files
+.env
+.env.local
