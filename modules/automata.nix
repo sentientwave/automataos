@@ -37,7 +37,7 @@
     "d /var/lib/automata-helm 0755 root root -"
   ];
 
-  # Systemd service to deploy Automata
+  # Systemd service to deploy Automata (with PostgreSQL, Matrix Synapse, Temporal)
   systemd.services.automata-deploy = {
     wantedBy = [ "multi-user.target" ];
     after = [ "k3s.service" ];
@@ -55,6 +55,7 @@
 
       NODE_IP=$(ip route get 1 2>/dev/null | head -1 | cut -d' ' -f7 || echo "127.0.0.1")
       NIPIO_HOST="automata.''${NODE_IP}.nip.io"
+      MATRIX_HOST="matrix.''${NODE_IP}.nip.io"
 
       SECRET_KEY_BASE=$(openssl rand -hex 48)
       ADMIN_PASSWORD="automata-admin-$(openssl rand -hex 16)"
@@ -80,75 +81,17 @@
           --wait --timeout 300s 2>/dev/null || true
       fi
 
-      helm repo add bitnami https://charts.bitnami.com/bitnami 2>/dev/null || true
-      helm repo update 2>/dev/null || true
-
-      if ! helm list -n automata 2>/dev/null | grep -q postgresql; then
-        helm upgrade --install postgresql bitnami/postgresql \
-          --namespace automata \
-          --create-namespace \
-          --set auth.username=postgres \
-          --set auth.password=postgres \
-          --set auth.database=automata \
-          --wait --timeout 300s 2>/dev/null || true
+      # Load automata image if tar exists
+      if [ -f /var/lib/automata/automata-local.tar ]; then
+        echo "Loading automata image..."
+        k3s ctr images import /var/lib/automata/automata-local.tar 2>/dev/null || true
       fi
-
-      kubectl wait --for=condition=Ready pod -l app.kubernetes.io/name=postgresql -n automata --timeout=120s 2>/dev/null || true
-
-      kubectl apply -f - <<'TEMPORAL' 2>/dev/null || true
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: temporal
-  namespace: automata
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app: temporal
-  template:
-    metadata:
-      labels:
-        app: temporal
-    spec:
-      containers:
-      - name: temporal
-        image: temporalio/auto-setup:1.26.2
-        env:
-        - name: DB
-          value: postgres12
-        - name: DB_PORT
-          value: "5432"
-        - name: POSTGRES_USER
-          value: postgres
-        - name: POSTGRES_PWD
-          value: postgres
-        - name: POSTGRES_SEEDS
-          value: postgresql
-        ports:
-        - containerPort: 7233
-          name: grpc
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: temporal
-  namespace: automata
-spec:
-  selector:
-    app: temporal
-  ports:
-  - port: 7233
-    targetPort: 7233
-    name: grpc
-TEMPORAL
-
-      kubectl wait --for=condition=Ready pod -l app=temporal -n automata --timeout=300s 2>/dev/null || true
 
       AUTOMATA_CHART="/etc/automata/source/deploy/k8s"
       if [ -d "$AUTOMATA_CHART" ]; then
         helm dependency build "$AUTOMATA_CHART" 2>/dev/null || true
         
+        # Deploy full stack via Helm chart (PostgreSQL, Matrix Synapse, Temporal, Automata)
         helm upgrade --install automata "$AUTOMATA_CHART" \
           --namespace automata \
           --create-namespace \
@@ -156,11 +99,16 @@ TEMPORAL
           --set image.tag=local \
           --set env.PHX_HOST="$NIPIO_HOST" \
           --set env.SECRET_KEY_BASE="$SECRET_KEY_BASE" \
-          --set env.DATABASE_URL="ecto://postgres:postgres@postgresql.automata.svc.cluster.local:5432/automata" \
-          --set env.TEMPORAL_ADDRESS="temporal.automata.svc.cluster.local:7233" \
           --set env.PORT="80" \
           --set env.AUTOMATA_WEB_ADMIN_PASSWORD="$ADMIN_PASSWORD" \
           --set env.MATRIX_ADMIN_PASSWORD="$MATRIX_PASSWORD" \
+          --set postgresql.enabled=true \
+          --set postgresql.auth.username=postgres \
+          --set postgresql.auth.password=postgres \
+          --set matrix.enabled=true \
+          --set matrix.serverName="$MATRIX_HOST" \
+          --set matrix.adminPassword="$MATRIX_PASSWORD" \
+          --set temporal.enabled=true \
           --set ingress.enabled=true \
           --set ingress.className=traefik \
           --set ingress.hosts[0].host="$NIPIO_HOST" \
@@ -174,7 +122,9 @@ TEMPORAL
           --wait --timeout 600s 2>/dev/null || true
         
         echo "Automata deployed at https://$NIPIO_HOST"
+        echo "Matrix Synapse at http://$MATRIX_HOST:8008"
         echo "Admin Password: $ADMIN_PASSWORD" | tee /var/log/automata-deploy.log
+        echo "Matrix Password: $MATRIX_PASSWORD" | tee -a /var/log/automata-deploy.log
       fi
     '';
   };
