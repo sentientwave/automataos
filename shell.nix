@@ -6,7 +6,4 @@ pkgs.mkShell {
     nix-output-health
     gnumake
   ];
-
-  # Allow building from /root/automata
-  AutomataRepo = /root/automata;
 }

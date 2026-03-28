@@ -1,0 +1,11 @@
+FROM nixos/nix:latest
+
+ARG TARGET_SYSTEM=x86_64-linux
+ARG TARGET_PACKAGE=automata-image
+
+WORKDIR /work
+
+COPY . .
+
+RUN printf 'experimental-features = nix-command flakes\nsandbox = false\nfilter-syscalls = false\n' > /etc/nix/nix.conf \
+    && nix build ".#packages.${TARGET_SYSTEM}.${TARGET_PACKAGE}"
