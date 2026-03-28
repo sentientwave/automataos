@@ -53,7 +53,7 @@ help:
 	@echo "  make build              Build VM image for host arch ($(TARGET_SYSTEM))"
 	@echo "  make build-x86_64       Build VM image (x86_64-linux)"
 	@echo "  make build-aarch64      Build VM image (aarch64-linux)"
-	@echo "  make build-iso          Build bootable ISO image"
+	@echo "  make build-iso          Build guided installer ISO"
 	@echo "  make build-qcow-efi     Build QEMU-ready qcow2 image"
 	@echo "  make build-raw-efi      Build USB-flashable raw EFI image"
 	@echo "  make build-container    Build VM image in container"
@@ -72,7 +72,7 @@ help:
 	@echo "  make run-test          Run VM with temporary disk"
 	@echo "  make run-nographic     Run VM in nographic mode"
 	@echo "  make run-qemu          Run exported image with host QEMU"
-	@echo "  make run-qemu-iso      Run exported ISO with host QEMU"
+	@echo "  make run-qemu-iso      Run exported installer ISO with host QEMU"
 	@echo "  make run-qemu-disk     Run exported disk image with host QEMU"
 	@echo "  make test-qemu         Boot exported image with host QEMU for $(QEMU_BOOT_TIMEOUT)s"
 	@echo ""
@@ -158,7 +158,7 @@ build-qcow-efi: ## Build QEMU-ready qcow2 image
 	@$(MAKE) build TARGET_PACKAGE=automata-qcow-efi TARGET_SYSTEM=$(TARGET_SYSTEM)
 
 .PHONY: build-iso
-build-iso: ## Build bootable ISO image
+build-iso: ## Build guided installer ISO
 	@$(MAKE) build TARGET_PACKAGE=automata-iso TARGET_SYSTEM=$(TARGET_SYSTEM)
 
 .PHONY: build-raw-efi
@@ -326,7 +326,7 @@ run-qemu: validate-qemu ## Run exported image with host QEMU
 	exec "$$@"
 
 .PHONY: run-qemu-iso
-run-qemu-iso: ## Run exported ISO with host QEMU
+run-qemu-iso: ## Run exported installer ISO with host QEMU
 	@$(MAKE) run-qemu TARGET_SYSTEM=$(TARGET_SYSTEM) QEMU_RUN_PACKAGE=automata-iso
 
 .PHONY: run-qemu-disk
@@ -341,9 +341,9 @@ test-qemu: validate-qemu ## Boot exported image with host QEMU for a short smoke
 		artifact=$$(find "$(QEMU_ARTIFACT_DIR)" -type f \( -name '*.iso' -o -name '*.qcow2' -o -name '*.img' \) | LC_ALL=C sort | head -n 1); \
 	fi; \
 	artifact_name=$$(basename "$$artifact"); \
-	case "$$artifact_name" in \
-		*.iso) artifact_kind=iso; boot_marker='Booting from DVD/CD|Loading /boot/' ;; \
-		*.qcow2) artifact_kind=qcow2; boot_marker='BdsDxe|Boot0001|NixOS' ;; \
+		case "$$artifact_name" in \
+			*.iso) artifact_kind=iso; boot_marker='Booting from DVD/CD|Loading /boot/|Started .*AutomataOS installer|SentientWave AutomataOS installer' ;; \
+		*.qcow2) artifact_kind=qcow2; boot_marker='BdsDxe|Boot0001|SentientWave|NixOS' ;; \
 		*.img) artifact_kind=raw; boot_marker='ttyAMA0|Login Prompts|Reached target' ;; \
 		*) echo "Unsupported artifact: $$artifact_name"; rm -f "$$log_file"; exit 1 ;; \
 	esac; \

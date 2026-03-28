@@ -16,7 +16,7 @@ if [ ! -f "$NIX_DISK_IMAGE" ]; then
     "$QEMU_IMG" create -f qcow2 "$NIX_DISK_IMAGE" 10G
 fi
 
-echo "Starting AutomataOS VM..."
+echo "Starting SentientWave AutomataOS VM..."
 echo "  CPU: host"
 echo "  Memory: 2048M"
 echo "  Disk: $NIX_DISK_IMAGE"

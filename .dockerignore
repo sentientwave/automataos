@@ -3,6 +3,7 @@
 .github
 .nix-*
 .flake-*
+dist
 result
 result-*
 vm-disk
