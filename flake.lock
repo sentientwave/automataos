@@ -3,15 +3,16 @@
     "automata": {
       "flake": false,
       "locked": {
-        "lastModified": 1774475621,
+        "lastModified": 1774475511,
         "narHash": "sha256-iFQx+bqRhijtdVoWDaS6b/9NWpt9uy9gEA4Ux/+/84g=",
         "owner": "sentientwave",
         "repo": "automata",
-        "rev": "54d669e39704671498d60b729617fad901198bd2",
+        "rev": "6d22d04a5072612a3544431c8f4765f362ec99ff",
         "type": "github"
       },
       "original": {
         "owner": "sentientwave",
+        "ref": "v0.2.12-ce",
         "repo": "automata",
         "type": "github"
       }

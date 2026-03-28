@@ -1,0 +1,8 @@
+.DS_Store
+.git
+.github
+.nix-*
+.flake-*
+result
+result-*
+vm-disk

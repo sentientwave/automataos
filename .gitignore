@@ -13,6 +13,7 @@ vm-disk/
 .tmp/
 tmp/
 *.tmp
+dist/
 
 # IDE
 .vscode/
