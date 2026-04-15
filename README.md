@@ -6,17 +6,16 @@
 [![License](https://img.shields.io/badge/license-SentientWave%20Community%20Source%20License-yellow?style=flat-square)](LICENSE)
 [![CI](https://img.shields.io/badge/CI-Nix%20Flakes-blue?style=flat-square&logo=github-actions)](https://github.com/sentientwave/automataos/actions)
 
-A NixOS-based operating system image with a pre-configured Automata deployment for on-premises and edge computing.
+A NixOS-based operating system image and guided installer for SentientWave Automata deployments on on-premises and edge hardware.
 
 ## Overview
 
 AutomataOS combines:
 - **k3s single-node cluster** for container orchestration
 - **Automata deployment** from the pinned `v0.2.12-ce` Automata source tree
-- **PostgreSQL** via Helm chart
-- **Temporal** workflow orchestration
-- **cert-manager** for certificate provisioning
-- **Traefik** via the bundled k3s integration
+- **Guided installer ISO** for bare-metal deployment to SATA/NVMe disks
+- **Preinstalled appliance images** for QEMU, USB, and lab validation
+- **First-boot deployment wiring** for admin password, company/community name, timezone, and optional domains
 
 ## Build Support
 
@@ -35,9 +34,9 @@ Supported build paths:
 
 Supported output packages:
 - `automata-image` for the existing VM runner bundle
-- `automata-iso` for a bootable ISO you can write to USB media or mount in QEMU
-- `automata-qcow-efi` for a QEMU-ready qcow2 disk image
-- `automata-raw-efi` for a raw EFI disk image you can flash to USB storage
+- `automata-iso` for the guided installer ISO
+- `automata-qcow-efi` for a preinstalled QEMU-ready qcow2 appliance image
+- `automata-raw-efi` for a preinstalled raw EFI appliance image you can flash to USB storage
 
 `make build` and `./scripts/build.sh` choose a default Linux target from the host CPU architecture:
 - `x86_64` / `amd64` hosts default to `x86_64-linux`
@@ -54,10 +53,12 @@ automataos/
 ├── Containerfile.build   # Containerized builder for Docker and Podman
 ├── Makefile              # Build, run, and maintenance commands
 ├── modules/
-│   ├── automata.nix      # Automata + k3s + Helm deployment config
-│   └── qemu-guest.nix    # QEMU guest support and image import
+│   ├── automata.nix      # Core AutomataOS settings + deployment module
+│   ├── installer-media.nix # Guided installer ISO configuration
+│   └── qemu-guest.nix    # Appliance image guest support and image import
 ├── scripts/
 │   ├── build.sh          # Native build helper with target selection
+│   ├── install-automataos.sh # Guided TUI installer entrypoint
 │   └── run-vm.sh         # Run a built VM with host CPU settings
 └── README.md
 ```
@@ -154,9 +155,9 @@ make help                          # Show all available commands
 make build                         # Build host-native Linux target
 make build-x86_64                  # Build x86_64-linux image
 make build-aarch64                 # Build aarch64-linux image
-make build-iso                     # Build a bootable ISO image
-make build-qcow-efi                # Build a QEMU-ready qcow2 disk image
-make build-raw-efi                 # Build a raw EFI disk image for USB flashing
+make build-iso                     # Build the guided installer ISO
+make build-qcow-efi                # Build a preinstalled QEMU-ready qcow2 appliance image
+make build-raw-efi                 # Build a preinstalled raw EFI appliance image for USB flashing
 make build-docker                  # Build in Docker
 make build-podman                  # Build in Podman
 make export-podman                 # Copy the selected Podman-built artifact to dist/
@@ -187,7 +188,30 @@ BUILD_CONTAINER_FILE=Containerfile.build
 BUILD_IMAGE_TAG=automataos-build:x86_64-linux-automata-iso-v0.1.0
 ```
 
-## Running the VM
+## Installer and Defaults
+
+`automata-iso` now boots into a guided text installer that:
+
+- suppresses normal boot logs and hands off directly to the installer TUI
+- does not expose a shell, serial login, or alternate VT escape path
+- wipes one selected SATA/NVMe disk
+- creates a UEFI GPT layout with EFI + ext4 root
+- installs SentientWave AutomataOS to the target disk
+- captures timezone, company/community name, admin UI password, Matrix admin password, and optional domains
+
+Installed defaults:
+
+- local admin user: `automata`
+- local admin password: `automata`
+- passwordless sudo for `automata`
+- admin UI direct-IP fallback: `http://<node-ip>:32080`
+- Matrix direct-IP fallback: `http://<node-ip>:32008`
+
+If admin or Matrix domains are left blank, the system does not fall back to `nip.io`.
+
+If the installer is canceled or fails, the ISO stays locked down and offers only `Reboot` and `Power off`.
+
+## Running the Appliance VM
 
 After a native `nix build`, or after producing a compatible local `result` symlink, run the VM with:
 
@@ -210,6 +234,7 @@ Use the exported disk images directly:
 ```bash
 make run-qemu TARGET_SYSTEM=aarch64-linux
 make run-qemu TARGET_SYSTEM=x86_64-linux
+make run-qemu-iso TARGET_SYSTEM=aarch64-linux
 make run-qemu-iso TARGET_SYSTEM=x86_64-linux
 make run-qemu-disk TARGET_SYSTEM=aarch64-linux
 make run-qemu-disk TARGET_SYSTEM=x86_64-linux QEMU_IMAGE=/absolute/path/to/custom-image.qcow2
@@ -221,7 +246,9 @@ make test-qemu TARGET_SYSTEM=x86_64-linux QEMU_IMAGE=/absolute/path/to/custom-im
 The host-QEMU targets auto-select a proven bootable artifact per architecture:
 
 - `aarch64-linux` defaults to the exported `automata-raw-efi` image and uses the host `qemu-system-aarch64` binary with EFI firmware.
-- `x86_64-linux` defaults to the exported `automata-iso` image and uses the host `qemu-system-x86_64` binary.
+- `x86_64-linux` defaults to the exported `automata-iso` installer media and uses the host `qemu-system-x86_64` binary.
+- Installer ISO boots automatically attach a writable target disk at `vm-disk/installer-<target>.qcow2`; override it with `QEMU_INSTALL_DISK=/absolute/path/to/disk.qcow2` or resize it with `QEMU_INSTALL_DISK_SIZE=80G`.
+- Installer ISO boots require a graphical QEMU window, so `make run-qemu ... QEMU_RUN_PACKAGE=automata-iso` defaults to `QEMU_HEADLESS=0`.
 - Disk boots default to `-snapshot` so downloaded artifacts stay unchanged while you test them.
 - Set `QEMU_IMAGE=/absolute/path/to/image.qcow2` to boot a specific local qcow2 file instead of auto-discovering an exported artifact.
 - Exported `.img` and `.qcow2` files are made owner-writable so UTM and other hypervisors can attach them as writable disks. ISO files remain read-only.
@@ -241,24 +268,27 @@ sudo dd if=dist/aarch64-linux/automata-raw-efi-v0.1.0/*.img of=/dev/<usb-device>
 1. System boots and starts k3s.
 2. `automata-deploy` waits for the cluster to be ready.
 3. The deployment creates namespaces and installs supporting services.
-4. The Automata Helm chart is deployed from `/etc/automata/source/deploy/k8s`.
-5. `automata-import` imports `/var/lib/automata/automata-local.tar` when present.
+4. The Automata Helm chart is deployed from `/etc/automata/source/deploy/k8s` using the installer-provided company name, passwords, and optional domains.
+5. The admin service is patched to a fixed direct-IP NodePort when no custom domain is provided.
+6. `automata-import` imports `/var/lib/automata/automata-local.tar` when present.
 
 ## Accessing Automata
 
-After the VM boots and the deployment completes:
+After the system boots and the deployment completes:
 
 ```text
-https://automata.<vm-ip>.nip.io/
+http://<node-ip>:32080
 ```
 
-Find the VM IP from inside the VM:
+If you supplied a custom admin UI domain during install, use that domain instead.
+
+Find the node IP from inside the system:
 
 ```bash
 hostname -I
 ```
 
-Read the generated admin password:
+Read the configured admin and Matrix credentials:
 
 ```bash
 cat /var/log/automata-deploy.log
@@ -266,7 +296,9 @@ cat /var/log/automata-deploy.log
 
 ## Configuration
 
-Edit `modules/automata.nix` to customize the k3s and Automata deployment.
+For installer-based systems, the saved settings live in `/etc/nixos/automataos/generated-settings.nix`.
+
+For image builds, edit `modules/automata.nix` to customize the shared AutomataOS defaults.
 
 Load a custom Automata image into the VM:
 
@@ -319,7 +351,7 @@ journalctl -u k3s -f
 
 ```bash
 journalctl -u automata-deploy -f
-kubectl apply -f /etc/automata/source/deploy/k8s
+helm upgrade --install automata /etc/automata/source/deploy/k8s --namespace automata --create-namespace
 ```
 
 ## Links
@@ -327,4 +359,3 @@ kubectl apply -f /etc/automata/source/deploy/k8s
 - [Automata Project](https://github.com/sentientwave/automata)
 - [NixOS](https://nixos.org/)
 - [k3s](https://k3s.io/)
-- [nip.io](https://nip.io/)

@@ -29,13 +29,15 @@ ARTIFACT_OUTPUT_DIR ?= $(DIST_DIR)/$(TARGET_SYSTEM)/$(TARGET_PACKAGE)-$(VERSION)
 QEMU_RUN_PACKAGE ?= $(if $(filter $(TARGET_SYSTEM),x86_64-linux),automata-iso,automata-raw-efi)
 QEMU_ARTIFACT_DIR ?= $(DIST_DIR)/$(TARGET_SYSTEM)/$(QEMU_RUN_PACKAGE)-$(VERSION)
 QEMU_IMAGE ?=
+QEMU_INSTALL_DISK ?= $(VM_DIR)/installer-$(TARGET_SYSTEM).qcow2
+QEMU_INSTALL_DISK_SIZE ?= 40G
 QEMU_SYSTEM_BIN ?= $(if $(filter $(TARGET_SYSTEM),x86_64-linux),qemu-system-x86_64,$(if $(filter $(TARGET_SYSTEM),aarch64-linux),qemu-system-aarch64,))
 QEMU_MACHINE ?= $(if $(filter $(TARGET_SYSTEM),x86_64-linux),q35,virt)
 QEMU_ACCEL ?= $(if $(filter $(TARGET_SYSTEM),$(HOST_TARGET_SYSTEM)),$(if $(filter $(HOST_OS),Darwin),hvf,$(if $(filter $(HOST_OS),Linux),kvm,tcg)),tcg)
 QEMU_CPU ?= $(if $(filter $(QEMU_ACCEL),hvf kvm),host,max)
 QEMU_MEMORY ?= 2048
 QEMU_CPUS ?= 2
-QEMU_HEADLESS ?= 1
+QEMU_HEADLESS ?= $(if $(filter $(QEMU_RUN_PACKAGE),automata-iso),0,1)
 QEMU_SNAPSHOT ?= 1
 QEMU_BOOT_TIMEOUT ?= 25
 QEMU_EXTRA_ARGS ?=
@@ -53,7 +55,7 @@ help:
 	@echo "  make build              Build VM image for host arch ($(TARGET_SYSTEM))"
 	@echo "  make build-x86_64       Build VM image (x86_64-linux)"
 	@echo "  make build-aarch64      Build VM image (aarch64-linux)"
-	@echo "  make build-iso          Build bootable ISO image"
+	@echo "  make build-iso          Build guided installer ISO"
 	@echo "  make build-qcow-efi     Build QEMU-ready qcow2 image"
 	@echo "  make build-raw-efi      Build USB-flashable raw EFI image"
 	@echo "  make build-container    Build VM image in container"
@@ -72,7 +74,7 @@ help:
 	@echo "  make run-test          Run VM with temporary disk"
 	@echo "  make run-nographic     Run VM in nographic mode"
 	@echo "  make run-qemu          Run exported image with host QEMU"
-	@echo "  make run-qemu-iso      Run exported ISO with host QEMU"
+	@echo "  make run-qemu-iso      Run exported installer ISO with host QEMU"
 	@echo "  make run-qemu-disk     Run exported disk image with host QEMU"
 	@echo "  make test-qemu         Boot exported image with host QEMU for $(QEMU_BOOT_TIMEOUT)s"
 	@echo ""
@@ -103,6 +105,8 @@ help:
 	@echo "  DISK_IMAGE=$(DISK_IMAGE)"
 	@echo "  QEMU_RUN_PACKAGE=$(QEMU_RUN_PACKAGE)"
 	@echo "  QEMU_IMAGE=$(QEMU_IMAGE)"
+	@echo "  QEMU_INSTALL_DISK=$(QEMU_INSTALL_DISK)"
+	@echo "  QEMU_INSTALL_DISK_SIZE=$(QEMU_INSTALL_DISK_SIZE)"
 	@echo "  QEMU_SYSTEM_BIN=$(QEMU_SYSTEM_BIN)"
 	@echo "  QEMU_ACCEL=$(QEMU_ACCEL)"
 	@echo ""
@@ -112,6 +116,7 @@ help:
 	@echo "  make build-docker TARGET_SYSTEM=x86_64-linux TARGET_PACKAGE=automata-raw-efi"
 	@echo "  make export-podman-qcow-efi TARGET_SYSTEM=aarch64-linux"
 	@echo "  make run-qemu TARGET_SYSTEM=aarch64-linux"
+	@echo "  make run-qemu-iso TARGET_SYSTEM=aarch64-linux QEMU_INSTALL_DISK=$(VM_DIR)/installer-aarch64.qcow2"
 	@echo "  make run-qemu-disk TARGET_SYSTEM=x86_64-linux QEMU_IMAGE=/path/to/image.qcow2"
 	@echo "  make test-qemu TARGET_SYSTEM=x86_64-linux QEMU_RUN_PACKAGE=automata-iso"
 	@echo "  make run-host CPU=4 MEMORY=4096"
@@ -158,7 +163,7 @@ build-qcow-efi: ## Build QEMU-ready qcow2 image
 	@$(MAKE) build TARGET_PACKAGE=automata-qcow-efi TARGET_SYSTEM=$(TARGET_SYSTEM)
 
 .PHONY: build-iso
-build-iso: ## Build bootable ISO image
+build-iso: ## Build guided installer ISO
 	@$(MAKE) build TARGET_PACKAGE=automata-iso TARGET_SYSTEM=$(TARGET_SYSTEM)
 
 .PHONY: build-raw-efi
@@ -302,10 +307,25 @@ run-qemu: validate-qemu ## Run exported image with host QEMU
 	echo "  CPUs: $(QEMU_CPUS)"; \
 	set -- "$(QEMU_SYSTEM_BIN)" -machine "$(QEMU_MACHINE),accel=$(QEMU_ACCEL)" -cpu "$(QEMU_CPU)" -m "$(QEMU_MEMORY)" -smp "$(QEMU_CPUS)"; \
 	if [ "$$artifact_kind" = "iso" ]; then \
+		if [ "$(QEMU_HEADLESS)" = "1" ]; then \
+			echo "Installer ISO runs on tty1 and requires a graphical QEMU console."; \
+			echo "Re-run with QEMU_HEADLESS=0 (the default for automata-iso)."; \
+			exit 1; \
+		fi; \
+		install_disk="$(QEMU_INSTALL_DISK)"; \
+		mkdir -p "$$(dirname "$$install_disk")"; \
+		if [ ! -f "$$install_disk" ]; then \
+			if ! command -v qemu-img >/dev/null 2>&1; then \
+				echo "Missing qemu-img; required to create installer target disk $$install_disk"; \
+				exit 1; \
+			fi; \
+			echo "Creating installer target disk: $$install_disk ($(QEMU_INSTALL_DISK_SIZE))"; \
+			qemu-img create -f qcow2 "$$install_disk" "$(QEMU_INSTALL_DISK_SIZE)" >/dev/null; \
+		fi; \
 		if [ "$(TARGET_SYSTEM)" = "aarch64-linux" ]; then \
 			set -- "$$@" -bios "$(QEMU_AARCH64_BIOS)"; \
 		fi; \
-		set -- "$$@" -cdrom "$$artifact" -boot d; \
+		set -- "$$@" -cdrom "$$artifact" -boot d -drive "if=virtio,format=qcow2,file=$$install_disk"; \
 	else \
 		if [ "$(TARGET_SYSTEM)" = "aarch64-linux" ]; then \
 			set -- "$$@" -bios "$(QEMU_AARCH64_BIOS)"; \
@@ -326,7 +346,7 @@ run-qemu: validate-qemu ## Run exported image with host QEMU
 	exec "$$@"
 
 .PHONY: run-qemu-iso
-run-qemu-iso: ## Run exported ISO with host QEMU
+run-qemu-iso: ## Run exported installer ISO with host QEMU
 	@$(MAKE) run-qemu TARGET_SYSTEM=$(TARGET_SYSTEM) QEMU_RUN_PACKAGE=automata-iso
 
 .PHONY: run-qemu-disk
@@ -342,11 +362,51 @@ test-qemu: validate-qemu ## Boot exported image with host QEMU for a short smoke
 	fi; \
 	artifact_name=$$(basename "$$artifact"); \
 	case "$$artifact_name" in \
-		*.iso) artifact_kind=iso; boot_marker='Booting from DVD/CD|Loading /boot/' ;; \
-		*.qcow2) artifact_kind=qcow2; boot_marker='BdsDxe|Boot0001|NixOS' ;; \
+		*.iso) artifact_kind=iso ;; \
+		*.qcow2) artifact_kind=qcow2; boot_marker='BdsDxe|Boot0001|SentientWave|NixOS' ;; \
 		*.img) artifact_kind=raw; boot_marker='ttyAMA0|Login Prompts|Reached target' ;; \
 		*) echo "Unsupported artifact: $$artifact_name"; rm -f "$$log_file"; exit 1 ;; \
 	esac; \
+	if [ "$$artifact_kind" = "iso" ]; then \
+		if ! command -v bsdtar >/dev/null 2>&1; then \
+			echo "Missing bsdtar; required for installer ISO validation"; \
+			rm -f "$$log_file"; \
+			exit 1; \
+		fi; \
+		if [ "$(TARGET_SYSTEM)" = "x86_64-linux" ]; then \
+			boot_cfg_path="isolinux/isolinux.cfg"; \
+			timeout_pattern='^TIMEOUT[[:space:]]+(0|1|10)$$'; \
+		else \
+			boot_cfg_path="EFI/BOOT/grub.cfg"; \
+			timeout_pattern='set timeout=(0|1)'; \
+		fi; \
+		boot_cfg_file=$$(mktemp); \
+		if ! bsdtar -xOf "$$artifact" "$$boot_cfg_path" >"$$boot_cfg_file" 2>/dev/null; then \
+			echo "Failed to read $$boot_cfg_path from $$artifact"; \
+			rm -f "$$boot_cfg_file" "$$log_file"; \
+			exit 1; \
+		fi; \
+		if grep -Eq 'boot\.shell_on_fail' "$$boot_cfg_file"; then \
+			echo "Installer ISO still enables boot.shell_on_fail: $$artifact"; \
+			rm -f "$$boot_cfg_file" "$$log_file"; \
+			exit 1; \
+		fi; \
+		for required in 'quiet' 'rd\.systemd\.show_status=false' 'systemd\.show_status=false' 'udev\.log_level=3' 'vt\.global_cursor_default=0'; do \
+			if ! grep -Eq "$$required" "$$boot_cfg_file"; then \
+				echo "Installer ISO is missing required quiet boot flag '$$required': $$artifact"; \
+				rm -f "$$boot_cfg_file" "$$log_file"; \
+				exit 1; \
+			fi; \
+		done; \
+		if ! grep -Eq "$$timeout_pattern" "$$boot_cfg_file"; then \
+			echo "Installer ISO does not autoboot quickly enough: $$artifact"; \
+			rm -f "$$boot_cfg_file" "$$log_file"; \
+			exit 1; \
+		fi; \
+		echo "Installer ISO boot config validation passed for $$artifact"; \
+		rm -f "$$boot_cfg_file" "$$log_file"; \
+		exit 0; \
+	fi; \
 	set -- "$(QEMU_SYSTEM_BIN)" -machine "$(QEMU_MACHINE),accel=$(QEMU_ACCEL)" -cpu "$(QEMU_CPU)" -m "$(QEMU_MEMORY)" -smp "$(QEMU_CPUS)"; \
 	if [ "$$artifact_kind" = "iso" ]; then \
 		if [ "$(TARGET_SYSTEM)" = "aarch64-linux" ]; then \
