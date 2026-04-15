@@ -192,6 +192,8 @@ BUILD_IMAGE_TAG=automataos-build:x86_64-linux-automata-iso-v0.1.0
 
 `automata-iso` now boots into a guided text installer that:
 
+- suppresses normal boot logs and hands off directly to the installer TUI
+- does not expose a shell, serial login, or alternate VT escape path
 - wipes one selected SATA/NVMe disk
 - creates a UEFI GPT layout with EFI + ext4 root
 - installs SentientWave AutomataOS to the target disk
@@ -206,6 +208,8 @@ Installed defaults:
 - Matrix direct-IP fallback: `http://<node-ip>:32008`
 
 If admin or Matrix domains are left blank, the system does not fall back to `nip.io`.
+
+If the installer is canceled or fails, the ISO stays locked down and offers only `Reboot` and `Power off`.
 
 ## Running the Appliance VM
 
@@ -230,6 +234,7 @@ Use the exported disk images directly:
 ```bash
 make run-qemu TARGET_SYSTEM=aarch64-linux
 make run-qemu TARGET_SYSTEM=x86_64-linux
+make run-qemu-iso TARGET_SYSTEM=aarch64-linux
 make run-qemu-iso TARGET_SYSTEM=x86_64-linux
 make run-qemu-disk TARGET_SYSTEM=aarch64-linux
 make run-qemu-disk TARGET_SYSTEM=x86_64-linux QEMU_IMAGE=/absolute/path/to/custom-image.qcow2
@@ -242,6 +247,8 @@ The host-QEMU targets auto-select a proven bootable artifact per architecture:
 
 - `aarch64-linux` defaults to the exported `automata-raw-efi` image and uses the host `qemu-system-aarch64` binary with EFI firmware.
 - `x86_64-linux` defaults to the exported `automata-iso` installer media and uses the host `qemu-system-x86_64` binary.
+- Installer ISO boots automatically attach a writable target disk at `vm-disk/installer-<target>.qcow2`; override it with `QEMU_INSTALL_DISK=/absolute/path/to/disk.qcow2` or resize it with `QEMU_INSTALL_DISK_SIZE=80G`.
+- Installer ISO boots require a graphical QEMU window, so `make run-qemu ... QEMU_RUN_PACKAGE=automata-iso` defaults to `QEMU_HEADLESS=0`.
 - Disk boots default to `-snapshot` so downloaded artifacts stay unchanged while you test them.
 - Set `QEMU_IMAGE=/absolute/path/to/image.qcow2` to boot a specific local qcow2 file instead of auto-discovering an exported artifact.
 - Exported `.img` and `.qcow2` files are made owner-writable so UTM and other hypervisors can attach them as writable disks. ISO files remain read-only.
