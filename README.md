@@ -1,6 +1,6 @@
 # AutomataOS
 
-[![Version](https://img.shields.io/badge/version-v0.1.0-0A7B83?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-v0.1.1-0A7B83?style=flat-square)](VERSION)
 [![NixOS](https://img.shields.io/badge/NixOS-24.11-blue?style=flat-square&logo=nixos&logoColor=white)](https://nixos.org)
 [![k3s](https://img.shields.io/badge/k3s-v1.31-green?style=flat-square&logo=k3s&logoColor=white)](https://k3s.io)
 [![License](https://img.shields.io/badge/license-SentientWave%20Community%20Source%20License-yellow?style=flat-square)](LICENSE)
@@ -185,7 +185,7 @@ TARGET_PACKAGE=automata-iso
 CONTAINER_RUNTIME=docker
 CONTAINER_PLATFORM=linux/amd64
 BUILD_CONTAINER_FILE=Containerfile.build
-BUILD_IMAGE_TAG=automataos-build:x86_64-linux-automata-iso-v0.1.0
+BUILD_IMAGE_TAG=automataos-build:x86_64-linux-automata-iso-v0.1.1
 ```
 
 ## Installer and Defaults
@@ -256,11 +256,11 @@ The host-QEMU targets auto-select a proven bootable artifact per architecture:
 You can still invoke QEMU manually if you prefer:
 
 ```bash
-qemu-system-x86_64 -cdrom dist/x86_64-linux/automata-iso-v0.1.0/*.iso
-qemu-system-x86_64 -drive if=pflash,format=raw,readonly=on,file=/opt/homebrew/share/qemu/edk2-x86_64-code.fd -snapshot -drive file=dist/x86_64-linux/automata-qcow-efi-v0.1.0/*.qcow2,if=virtio,format=qcow2
-qemu-system-aarch64 -bios /opt/homebrew/share/qemu/edk2-aarch64-code.fd -snapshot -drive file=dist/aarch64-linux/automata-raw-efi-v0.1.0/*.img,if=virtio,format=raw
-sudo dd if=dist/x86_64-linux/automata-iso-v0.1.0/*.iso of=/dev/<usb-device> bs=16M status=progress conv=fsync
-sudo dd if=dist/aarch64-linux/automata-raw-efi-v0.1.0/*.img of=/dev/<usb-device> bs=16M status=progress conv=fsync
+qemu-system-x86_64 -cdrom dist/x86_64-linux/automata-iso-v0.1.1/*.iso
+qemu-system-x86_64 -drive if=pflash,format=raw,readonly=on,file=/opt/homebrew/share/qemu/edk2-x86_64-code.fd -snapshot -drive file=dist/x86_64-linux/automata-qcow-efi-v0.1.1/*.qcow2,if=virtio,format=qcow2
+qemu-system-aarch64 -bios /opt/homebrew/share/qemu/edk2-aarch64-code.fd -snapshot -drive file=dist/aarch64-linux/automata-raw-efi-v0.1.1/*.img,if=virtio,format=raw
+sudo dd if=dist/x86_64-linux/automata-iso-v0.1.1/*.iso of=/dev/<usb-device> bs=16M status=progress conv=fsync
+sudo dd if=dist/aarch64-linux/automata-raw-efi-v0.1.1/*.img of=/dev/<usb-device> bs=16M status=progress conv=fsync
 ```
 
 ## Deployment Flow
