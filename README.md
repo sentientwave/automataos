@@ -205,7 +205,7 @@ Installed defaults:
 - local admin password: `automata`
 - passwordless sudo for `automata`
 - admin UI direct-IP fallback: `http://<node-ip>:32080`
-- Matrix direct-IP fallback: `http://<node-ip>:32008`
+- Matrix direct-IP NodePort: `32008`
 
 If admin or Matrix domains are left blank, the system does not fall back to `nip.io`.
 
@@ -267,9 +267,9 @@ sudo dd if=dist/aarch64-linux/automata-raw-efi-v0.1.0/*.img of=/dev/<usb-device>
 
 1. System boots and starts k3s.
 2. `automata-deploy` waits for the cluster to be ready.
-3. The deployment creates namespaces and installs supporting services.
+3. The deployment creates the required namespaces and loads any bundled local Automata image.
 4. The Automata Helm chart is deployed from `/etc/automata/source/deploy/k8s` using the installer-provided company name, passwords, and optional domains.
-5. The admin service is patched to a fixed direct-IP NodePort when no custom domain is provided.
+5. The admin service is patched to a fixed direct-IP NodePort, and custom admin domains are routed through the built-in Traefik ingress.
 6. `automata-import` imports `/var/lib/automata/automata-local.tar` when present.
 
 ## Accessing Automata
@@ -280,7 +280,7 @@ After the system boots and the deployment completes:
 http://<node-ip>:32080
 ```
 
-If you supplied a custom admin UI domain during install, use that domain instead.
+If you supplied a custom admin UI domain during install, use `http://<your-domain>` unless you put external TLS termination in front of the node.
 
 Find the node IP from inside the system:
 
@@ -288,7 +288,7 @@ Find the node IP from inside the system:
 hostname -I
 ```
 
-Read the configured admin and Matrix credentials:
+Read the configured admin and Matrix credentials, or inspect deployment failures:
 
 ```bash
 cat /var/log/automata-deploy.log
